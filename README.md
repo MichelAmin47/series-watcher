@@ -54,11 +54,23 @@ rows whose position changed are saved.
 | `npm run build` | Type-check and production build |
 | `npm run lint` | oxlint |
 | `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Playwright browser tests against `dist/` (run `npm run build` first), Supabase mocked |
+
+### Browser tests
+
+`e2e/` drives the production build in headless Chromium, desktop and an
+emulated iPhone (touch). `e2e/mock-backend.ts` stands in for Supabase and the
+`series-tmdb` function with in-memory data, and every other outbound request is
+blocked, so the tests never touch the hosted project. They cover login, the
+list and its sections, the show page (status, season, audience, remove),
+search and add, and drag & drop (mouse, touch, keyboard, failed save).
 
 ## Deploy
 
-Push to `main` → GitHub Actions builds and deploys to GitHub Pages
-(Settings → Pages → Source: *GitHub Actions*).
+Push to `main` → GitHub Actions runs lint, unit tests, the build and the browser
+tests, and only deploys to GitHub Pages when all of them pass
+(Settings → Pages → Source: *GitHub Actions*). A failed run uploads the
+Playwright report as an artifact. Pull requests run the same checks.
 
 ## Attribution
 
