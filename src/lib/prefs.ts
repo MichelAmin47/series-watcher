@@ -1,50 +1,65 @@
-import { useCallback, useState } from 'react'
-import type { Audience } from './database.types'
+import { useCallback, useState } from "react";
+import type { Audience, Status } from "./database.types";
 
-const AUDIENCE_KEY = 'seriewatcher.audience'
+const AUDIENCE_KEY = "seriewatcher.audience";
 
 function readAudience(): Audience {
   try {
-    return localStorage.getItem(AUDIENCE_KEY) === 'me' ? 'me' : 'together'
+    return localStorage.getItem(AUDIENCE_KEY) === "me" ? "me" : "together";
   } catch {
-    return 'together'
+    return "together";
   }
 }
 
-const SHOW_FINISHED_KEY = 'seriewatcher.showFinished'
+const COLLAPSED_KEY = "seriewatcher.collapsed";
 
-function readShowFinished(): boolean {
+function readCollapsed(): Status[] {
   try {
-    return localStorage.getItem(SHOW_FINISHED_KEY) !== 'false'
+    const value: unknown = JSON.parse(
+      localStorage.getItem(COLLAPSED_KEY) ?? "[]",
+    );
+    return Array.isArray(value)
+      ? value.filter((v): v is Status => typeof v === "string")
+      : [];
   } catch {
-    return true
+    return [];
   }
 }
 
-/** Whether the Uitgekeken/Gestopt sections are expanded; open by default, remembered per device. */
-export function useShowFinished(): [boolean, (show: boolean) => void] {
-  const [showFinished, setShowFinished] = useState<boolean>(readShowFinished)
-  const set = useCallback((next: boolean) => {
-    setShowFinished(next)
-    try {
-      localStorage.setItem(SHOW_FINISHED_KEY, String(next))
-    } catch {
-      // Storage unavailable; the choice just is not remembered.
-    }
-  }, [])
-  return [showFinished, set]
+/** Which collapsible list sections (Uitgekeken, Gestopt) are folded; all open by default, remembered per device. */
+export function useCollapsed(): [
+  ReadonlySet<Status>,
+  (status: Status) => void,
+] {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<Status>>(
+    () => new Set(readCollapsed()),
+  );
+  const toggle = useCallback((status: Status) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(status)) next.delete(status);
+      else next.add(status);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Storage unavailable; the choice just is not remembered.
+      }
+      return next;
+    });
+  }, []);
+  return [collapsed, toggle];
 }
 
 /** The Samen/Ik tab on the list page, remembered per device. */
 export function useAudience(): [Audience, (audience: Audience) => void] {
-  const [audience, setAudience] = useState<Audience>(readAudience)
+  const [audience, setAudience] = useState<Audience>(readAudience);
   const set = useCallback((next: Audience) => {
-    setAudience(next)
+    setAudience(next);
     try {
-      localStorage.setItem(AUDIENCE_KEY, next)
+      localStorage.setItem(AUDIENCE_KEY, next);
     } catch {
       // Storage unavailable; the choice just is not remembered.
     }
-  }, [])
-  return [audience, set]
+  }, []);
+  return [audience, set];
 }

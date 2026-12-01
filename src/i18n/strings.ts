@@ -60,8 +60,6 @@ export const nl = {
     emptyHint: 'Zoek een serie en zet hem op de lijst.',
     addFirst: 'Serie zoeken',
     count: (n: number) => (n === 1 ? '1 serie' : `${n} series`),
-    showFinished: (n: number) => `Uitgekeken en gestopt tonen (${n})`,
-    hideFinished: 'Uitgekeken en gestopt verbergen',
   },
   season: {
     current: (n: number) => `Seizoen ${n}`,
