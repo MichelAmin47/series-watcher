@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. Semantic colors are CSS variables so the same utility
+ * classes (bg-surface, text-ink, ...) work in light and dark mode.
+ */
+@theme {
+  --font-sans: ui-rounded, 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-star: var(--star);
+  --color-danger: var(--danger);
+  --color-good: var(--good);
+}
+
+:root {
+  color-scheme: light dark;
+  --canvas: #f4f6fb;
+  --surface: #ffffff;
+  --raised: #e8ecf6;
+  --line: #d8deec;
+  --ink: #1f2335;
+  --muted: #646b82;
+  --accent: #5b5bd6;
+  --accent-strong: #4646c0;
+  --on-accent: #ffffff;
+  --star: #e09a12;
+  --danger: #b93232;
+  --good: #2f8f6b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #111521;
+    --surface: #1a1f30;
+    --raised: #252b40;
+    --line: #333a52;
+    --ink: #eef0f7;
+    --muted: #a0a6bb;
+    --accent: #8f8ff2;
+    --accent-strong: #a7a7f6;
+    --on-accent: #12122b;
+    --star: #f5bd4a;
+    --danger: #f08a8a;
+    --good: #6bcfa6;
+  }
+}
+
+html {
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  /* Landscape with a notch or camera cutout (viewport-fit=cover). */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,59 @@
+# Serie Watcher
+
+A small web app where Michel keeps a backlog of TV series: the ones he wants to
+watch himself (*Ik*) and the ones he wants to watch together with Zhara
+(*Samen*). Per series it tracks a status and the season you are at. The UI is in
+Dutch.
+
+Live: https://michelamin47.github.io/series-watcher/
+
+Built from the same skeleton as [Filmavond](https://github.com/MichelAmin47/movienight)
+and running on the same Supabase project, so the same login works.
+
+## Architecture
+
+```
+Browser (Vite + React, GitHub Pages)
+  ├── Supabase Auth      magic-link login (shared with Filmavond)
+  ├── Supabase Postgres  shows, series_backlog (RLS via Filmavond's households)
+  └── Edge Function      `series-tmdb` → TMDB API v3 TV endpoints (token stays server-side)
+```
+
+- **Frontend** – Vite, React, TypeScript, Tailwind CSS v4. Mobile-first, follows
+  the system light/dark setting. `HashRouter` and `base: '/series-watcher/'`.
+  Installable as a PWA.
+- **Database and auth** – the Supabase project `filmavond`. Access to the
+  backlog goes through Filmavond's `household_members` and
+  `public.is_household_member()`; the publishable key in `.env.production` is
+  safe to commit. Schema: `supabase/migrations/` (reference copies).
+- **TV data** – TMDB, only through the `series-tmdb` Edge Function, which allows
+  `search/tv` and `tv/{id}` and uses the existing `TMDB_TOKEN` secret.
+
+### Data model
+
+| Table | Purpose |
+| --- | --- |
+| `shows` | Shared TMDB cache: name, year, poster, number of seasons, TMDB status, next air date. Refreshed in the background after 3 days |
+| `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season` |
+
+A finished show whose `number_of_seasons` grows past `current_season` gets a
+*Nieuw seizoen* badge.
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Install dependencies (Node 22) |
+| `npm run dev` | Dev server at http://localhost:5173/series-watcher/ |
+| `npm run build` | Type-check and production build |
+| `npm run lint` | oxlint |
+| `npm test` | Vitest unit tests |
+
+## Deploy
+
+Push to `main` → GitHub Actions builds and deploys to GitHub Pages
+(Settings → Pages → Source: *GitHub Actions*).
+
+## Attribution
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
