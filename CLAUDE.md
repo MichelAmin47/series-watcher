@@ -7,15 +7,20 @@ Built from the Filmavond skeleton (`MichelAmin47/movienight`); see `README.md`.
 
 ## Hard rules
 
-- **Never change Supabase from Claude Code.** No migrations, no Edge Function
-  deploys, no secrets, no SQL against the hosted project — even if a Supabase
-  connector or CLI is available. The project is shared with Filmavond. When a
-  change is needed, stop and ask Michel with:
-  - the **exact SQL** (once applied, add it as the next
-    `supabase/migrations/000N_*.sql` and update `src/lib/database.types.ts` by hand);
+- **Supabase changes only with Michel's explicit approval.** The project is
+  shared with Filmavond (and other apps), so never run migrations, deploy Edge
+  Functions, set secrets or write SQL against the hosted project on your own
+  initiative. When a change is needed, stop and present it to Michel:
+  - the **exact SQL** (add it as the next `supabase/migrations/000N_*.sql` and
+    update `src/lib/database.types.ts` by hand);
   - the **exact file path** of an Edge Function to deploy (currently only
     `supabase/functions/series-tmdb/index.ts`, `verify_jwt = false`);
   - the **name** (never the value) of a secret.
+
+  Michel then either applies it himself or explicitly tells you to apply it
+  with the Supabase connector or CLI, for that change only. Approval for one
+  change is not approval for the next. Read-only checks (listing tables or
+  functions, reading logs) are fine without asking.
 - Never touch Filmavond's tables (`households`, `people`, `movies`, ...) other
   than reading `household_members`.
 - Never commit secrets. `TMDB_TOKEN` stays a Supabase secret.

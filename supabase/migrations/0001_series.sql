@@ -2,7 +2,7 @@
 -- (`filmavond`) and reuses its households, household_members and the
 -- public.is_household_member() helper, so the same login works.
 --
--- REFERENCE ONLY once applied: Michel applies this to the hosted project.
+-- REFERENCE ONLY: already applied to the hosted project. Do not run it again.
 
 -- Shared TMDB cache of TV shows, keyed by TMDB id.
 create table public.shows (
