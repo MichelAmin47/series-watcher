@@ -16,21 +16,21 @@ test.describe('desktop', () => {
     await openList()
     await mouseDrag(page, card(page, 'Alpha'), card(page, 'Charlie'))
 
-    expect(await wishList(page)).toEqual(['Bravo', 'Charlie', 'Alpha', 'Delta'])
+    await expect.poll(() => wishList(page)).toEqual(['Bravo', 'Charlie', 'Alpha', 'Delta'])
     await expect(page).not.toHaveURL(/show/)
     expect(positions(backend.writes)).toEqual([[1, 2], [2, 0], [3, 1]])
     for (const w of backend.writes) expect(Object.keys(w.body as object)).toEqual(['position'])
 
     // It sticks after a reload (the mock kept what was saved).
     await page.reload()
-    expect(await wishList(page)).toEqual(['Bravo', 'Charlie', 'Alpha', 'Delta'])
+    await expect.poll(() => wishList(page)).toEqual(['Bravo', 'Charlie', 'Alpha', 'Delta'])
   })
 
   test('a show cannot be dragged into another section', async ({ page, backend, openList }) => {
     await openList()
     await mouseDrag(page, card(page, 'Watching One'), card(page, 'Charlie'))
-    expect(await sectionNames(page, 'Bezig')).toEqual(['Watching Two', 'Watching One'])
-    expect(await wishList(page)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+    await expect.poll(() => sectionNames(page, 'Bezig')).toEqual(['Watching Two', 'Watching One'])
+    await expect.poll(() => wishList(page)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
     expect(backend.backlogFor(10)?.status).toBe('watching')
   })
 
@@ -52,7 +52,7 @@ test.describe('desktop', () => {
     await openList()
     await mouseDrag(page, card(page, 'Alpha'), card(page, 'Charlie'))
     await expect(page.getByText('De nieuwe volgorde kon niet worden opgeslagen.')).toBeVisible()
-    expect(await wishList(page)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+    await expect.poll(() => wishList(page)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
   })
 })
 

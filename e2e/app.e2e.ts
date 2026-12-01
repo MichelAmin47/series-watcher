@@ -12,15 +12,15 @@ base('signed out: shows the login screen', async ({ context, page }) => {
 test('the list shows the sections per audience, in manual order', async ({ page, openList }) => {
   await openList()
   await expect(section(page, 'Bezig')).toBeVisible()
-  expect((await sectionNames(page, 'Willen we zien')).slice(0, 4)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
-  expect(await sectionNames(page, 'Bezig')).toEqual(['Watching One', 'Watching Two'])
+  await expect.poll(async () => (await sectionNames(page, 'Willen we zien')).slice(0, 4)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+  await expect.poll(() => sectionNames(page, 'Bezig')).toEqual(['Watching One', 'Watching Two'])
   // Manual order, no longer "new season first"; the badge stays.
-  expect(await sectionNames(page, 'Uitgekeken')).toEqual(['Done Old', 'Done New Season'])
+  await expect.poll(() => sectionNames(page, 'Uitgekeken')).toEqual(['Done Old', 'Done New Season'])
   await expect(card(page, 'Done New Season').getByText('Nieuw seizoen')).toBeVisible()
   await expect(page.getByText('Dropped Show')).toBeVisible()
 
   await page.getByRole('button', { name: /^Ik/ }).click()
-  expect(await sectionNames(page, 'Wil ik zien')).toEqual(['Ik Show'])
+  await expect.poll(() => sectionNames(page, 'Wil ik zien')).toEqual(['Ik Show'])
   await expect(page.getByText('Alpha')).toHaveCount(0)
 })
 
@@ -57,7 +57,7 @@ test('a show page changes status and season, and the show moves to the bottom of
   expect(backend.writes.at(-1)?.body).not.toHaveProperty('position')
 
   await page.getByRole('button', { name: 'Terug' }).click()
-  expect(await sectionNames(page, 'Bezig')).toEqual(['Watching One', 'Watching Two', 'Alpha'])
+  await expect.poll(() => sectionNames(page, 'Bezig')).toEqual(['Watching One', 'Watching Two', 'Alpha'])
 })
 
 test('moving a show to the other audience puts it at the bottom there', async ({ page, backend, openList }) => {
@@ -78,7 +78,7 @@ test('search and add a show: it lands at the bottom of the wish list', async ({ 
   expect(backend.writes.at(-1)).toMatchObject({ method: 'POST', body: { tmdb_id: 500, audience: 'together', position: 14 } })
 
   await page.getByRole('button', { name: 'Terug' }).click()
-  expect((await sectionNames(page, 'Willen we zien')).at(-1)).toBe('Echo')
+  await expect.poll(async () => (await sectionNames(page, 'Willen we zien')).at(-1)).toBe('Echo')
 })
 
 test('removing a show takes it off the list', async ({ page, backend, openList }) => {
