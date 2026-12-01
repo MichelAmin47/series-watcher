@@ -50,9 +50,12 @@ src/pages/            List, Search, ShowDetail, Settings, Login
 - Code, comments, commits and docs in **English**; UI text in **Dutch**, only in
   `src/i18n/strings.ts`.
 - Mobile-first, touch targets 44px or more, light and dark mode.
-- `npm run build`, `npm run lint` and `npm test` must pass before every commit.
+- `npm run build`, `npm run lint`, `npm test` and `npm run test:e2e` must pass
+  before every commit. The deploy workflow runs all four and does not deploy
+  when one fails. New screens or flows get a test in `e2e/` (Supabase mocked
+  in `e2e/mock-backend.ts`).
 - Signed-in screens cannot be tested against the real backend from a cloud
-  session: verify in a headless browser with Supabase/TMDB mocked and say so.
+  session: verify with the mocked browser tests in `e2e/` and say so.
 
 ## Workflow
 

@@ -34,10 +34,16 @@ Browser (Vite + React, GitHub Pages)
 | Table | Purpose |
 | --- | --- |
 | `shows` | Shared TMDB cache: name, year, poster, number of seasons, TMDB status, next air date. Refreshed in the background after 3 days |
-| `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season` |
+| `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season`, `position` |
 
 A finished show whose `number_of_seasons` grows past `current_season` gets a
 *Nieuw seizoen* badge.
+
+The order within a section (one audience and status) is manual: hold a show for
+~300 ms and drag it (dnd-kit; Space and the arrow keys work too). `position`
+holds that order, lower first and empty last. New shows, and shows whose status
+or audience changes, go to the bottom of their section; after a drop only the
+rows whose position changed are saved.
 
 ## Development
 
@@ -48,11 +54,23 @@ A finished show whose `number_of_seasons` grows past `current_season` gets a
 | `npm run build` | Type-check and production build |
 | `npm run lint` | oxlint |
 | `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Playwright browser tests against `dist/` (run `npm run build` first), Supabase mocked |
+
+### Browser tests
+
+`e2e/` drives the production build in headless Chromium, desktop and an
+emulated iPhone (touch). `e2e/mock-backend.ts` stands in for Supabase and the
+`series-tmdb` function with in-memory data, and every other outbound request is
+blocked, so the tests never touch the hosted project. They cover login, the
+list and its sections, the show page (status, season, audience, remove),
+search and add, and drag & drop (mouse, touch, keyboard, failed save).
 
 ## Deploy
 
-Push to `main` → GitHub Actions builds and deploys to GitHub Pages
-(Settings → Pages → Source: *GitHub Actions*).
+Push to `main` → GitHub Actions runs lint, unit tests, the build and the browser
+tests, and only deploys to GitHub Pages when all of them pass
+(Settings → Pages → Source: *GitHub Actions*). A failed run uploads the
+Playwright report as an artifact. Pull requests run the same checks.
 
 ## Attribution
 
