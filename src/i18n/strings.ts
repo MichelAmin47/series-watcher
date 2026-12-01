@@ -60,6 +60,16 @@ export const nl = {
     emptyHint: 'Zoek een serie en zet hem op de lijst.',
     addFirst: 'Serie zoeken',
     count: (n: number) => (n === 1 ? '1 serie' : `${n} series`),
+    reorderFailed: 'De nieuwe volgorde kon niet worden opgeslagen.',
+  },
+  reorder: {
+    instructions:
+      'Houd een serie ingedrukt en sleep hem naar een andere plek. Met het toetsenbord: druk op spatie om op te pakken, ' +
+      'gebruik de pijltjes omhoog en omlaag om te verplaatsen, en druk op spatie of Enter om neer te zetten of op Escape om te annuleren.',
+    pickedUp: (name: string, at: number, of: number) => `${name} opgepakt, plek ${at} van ${of}.`,
+    movedTo: (name: string, at: number, of: number) => `${name} verplaatst naar plek ${at} van ${of}.`,
+    dropped: (name: string, at: number, of: number) => `${name} neergezet op plek ${at} van ${of}.`,
+    cancelled: (name: string) => `Verplaatsen van ${name} geannuleerd.`,
   },
   season: {
     current: (n: number) => `Seizoen ${n}`,

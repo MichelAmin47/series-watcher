@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ShowRow } from "../components/ShowRow";
-import { Card, Chip, PageTitle } from "../components/ui";
+import { SortableShowList } from "../components/SortableShowList";
+import { Card, Chip, ErrorNote, PageTitle } from "../components/ui";
 import { t } from "../i18n/strings";
-import { ACTIVE_STATUSES, activeCount, groupByStatus } from "../lib/backlog";
+import { ACTIVE_STATUSES, activeCount, groupByStatus, type BacklogEntry } from "../lib/backlog";
 import type { Audience } from "../lib/database.types";
 import { useAudience, useCollapsed } from "../lib/prefs";
 import { useBacklog } from "../state/backlog";
@@ -11,7 +12,8 @@ const AUDIENCES: Audience[] = ["together", "me"];
 
 /** The backlog, split by Samen/Ik and by status. */
 export function List() {
-  const { entries } = useBacklog();
+  const { entries, reorder } = useBacklog();
+  const [reorderFailed, setReorderFailed] = useState(false);
   const [audience, setAudience] = useAudience();
   const [collapsed, toggleCollapsed] = useCollapsed();
 
@@ -19,6 +21,12 @@ export function List() {
   const active = sections.filter((s) => ACTIVE_STATUSES.has(s.status));
   const finished = sections.filter((s) => !ACTIVE_STATUSES.has(s.status));
   const labels = audience === "me" ? t.statusMe : t.status;
+
+  // The list moves at once; on a failure it jumps back and says so.
+  const onReorder = (ordered: BacklogEntry[]) => {
+    setReorderFailed(false);
+    reorder(ordered).catch(() => setReorderFailed(true));
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -37,6 +45,8 @@ export function List() {
           </Chip>
         ))}
       </div>
+
+      {reorderFailed && <ErrorNote>{t.list.reorderFailed}</ErrorNote>}
 
       {active.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-8 text-center">
@@ -62,11 +72,7 @@ export function List() {
               {t.list.count(section.entries.length)}
             </span>
           </h2>
-          <ul className="flex flex-col gap-2">
-            {section.entries.map((entry) => (
-              <ShowRow key={entry.tmdb_id} entry={entry} />
-            ))}
-          </ul>
+          <SortableShowList entries={section.entries} onReorder={onReorder} />
         </section>
       ))}
 
@@ -96,11 +102,7 @@ export function List() {
               </button>
             </h2>
             {open && (
-              <ul id={listId} className="flex flex-col gap-2">
-                {section.entries.map((entry) => (
-                  <ShowRow key={entry.tmdb_id} entry={entry} />
-                ))}
-              </ul>
+              <SortableShowList id={listId} entries={section.entries} onReorder={onReorder} />
             )}
           </section>
         );

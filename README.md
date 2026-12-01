@@ -34,10 +34,16 @@ Browser (Vite + React, GitHub Pages)
 | Table | Purpose |
 | --- | --- |
 | `shows` | Shared TMDB cache: name, year, poster, number of seasons, TMDB status, next air date. Refreshed in the background after 3 days |
-| `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season` |
+| `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season`, `position` |
 
 A finished show whose `number_of_seasons` grows past `current_season` gets a
 *Nieuw seizoen* badge.
+
+The order within a section (one audience and status) is manual: hold a show for
+~300 ms and drag it (dnd-kit; Space and the arrow keys work too). `position`
+holds that order, lower first and empty last. New shows, and shows whose status
+or audience changes, go to the bottom of their section; after a drop only the
+rows whose position changed are saved.
 
 ## Development
 

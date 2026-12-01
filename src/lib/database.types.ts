@@ -26,6 +26,8 @@ type BacklogRow = {
   audience: Audience
   status: Status
   current_season: number | null
+  /** Manual order within (household, audience, status); lower first, null last. */
+  position: number | null
   added_at: string
   updated_at: string
 }
@@ -47,8 +49,8 @@ export type Database = {
       }
       series_backlog: {
         Row: BacklogRow
-        Insert: Omit<BacklogRow, 'status' | 'current_season' | 'added_at' | 'updated_at'> &
-          Partial<Pick<BacklogRow, 'status' | 'current_season' | 'added_at' | 'updated_at'>>
+        Insert: Omit<BacklogRow, 'status' | 'current_season' | 'position' | 'added_at' | 'updated_at'> &
+          Partial<Pick<BacklogRow, 'status' | 'current_season' | 'position' | 'added_at' | 'updated_at'>>
         Update: Partial<BacklogRow>
         Relationships: [
           {

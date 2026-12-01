@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { BacklogEntry } from '../lib/backlog'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { nextPosition, placementPatch, positionChanges, type BacklogEntry } from '../lib/backlog'
 import type { Audience, BacklogPatch, Show } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
 import { getShow, isStale, refreshShows } from '../lib/tmdb'
@@ -14,6 +14,11 @@ type BacklogState = {
   add: (tmdbId: number, audience: Audience) => Promise<void>
   update: (tmdbId: number, patch: BacklogPatch) => Promise<void>
   remove: (tmdbId: number) => Promise<void>
+  /**
+   * Saves the new order of one section (the shows in their new order).
+   * Updates the list at once and puts it back when saving fails.
+   */
+  reorder: (ordered: BacklogEntry[]) => Promise<void>
 }
 
 const BacklogContext = createContext<BacklogState | null>(null)
@@ -48,6 +53,11 @@ export function BacklogProvider({ userId, children }: { userId: string; children
   const [error, setError] = useState<string | null>(null)
   const [householdId, setHouseholdId] = useState<string | null>(null)
   const [entries, setEntries] = useState<BacklogEntry[]>([])
+  // The latest entries, for callbacks that need them without re-creating themselves.
+  const entriesRef = useRef(entries)
+  useEffect(() => {
+    entriesRef.current = entries
+  }, [entries])
 
   const refresh = useCallback(async () => {
     try {
@@ -90,9 +100,17 @@ export function BacklogProvider({ userId, children }: { userId: string; children
       if (!householdId) throw new Error('No household')
       // The backlog row references `shows`, so the show goes in first.
       const show: Show = await getShow(tmdbId)
+      // New shows go to the bottom of the wish list.
+      const position = nextPosition(entriesRef.current, audience, 'want', tmdbId)
       const row = await supabase
         .from('series_backlog')
-        .upsert({ household_id: householdId, tmdb_id: tmdbId, audience, updated_at: new Date().toISOString() })
+        .upsert({
+          household_id: householdId,
+          tmdb_id: tmdbId,
+          audience,
+          position,
+          updated_at: new Date().toISOString(),
+        })
         .select()
         .single()
       if (row.error) throw row.error
@@ -106,13 +124,17 @@ export function BacklogProvider({ userId, children }: { userId: string; children
     async (tmdbId: number, patch: BacklogPatch) => {
       if (!householdId) throw new Error('No household')
       const updated_at = new Date().toISOString()
+      const entry = entriesRef.current.find((e) => e.tmdb_id === tmdbId)
+      // A show that changes section goes to the bottom of the new one.
+      const placement = entry ? placementPatch(entriesRef.current, entry, patch) : {}
+      const changes = { ...patch, ...placement, updated_at }
       const row = await supabase
         .from('series_backlog')
-        .update({ ...patch, updated_at })
+        .update(changes)
         .eq('household_id', householdId)
         .eq('tmdb_id', tmdbId)
       if (row.error) throw row.error
-      setEntries((current) => current.map((e) => (e.tmdb_id === tmdbId ? { ...e, ...patch, updated_at } : e)))
+      setEntries((current) => current.map((e) => (e.tmdb_id === tmdbId ? { ...e, ...changes } : e)))
     },
     [householdId],
   )
@@ -127,9 +149,53 @@ export function BacklogProvider({ userId, children }: { userId: string; children
     [householdId],
   )
 
+  const reorder = useCallback(
+    async (ordered: BacklogEntry[]) => {
+      if (!householdId) throw new Error('No household')
+      const changes = positionChanges(ordered)
+      if (changes.length === 0) return
+      const previous = new Map(ordered.map((e) => [e.tmdb_id, e.position]))
+      const next = new Map(changes.map((c) => [c.tmdb_id, c.position]))
+      const apply = (positions: Map<number, number | null>) =>
+        setEntries((current) =>
+          current.map((e) => (positions.has(e.tmdb_id) ? { ...e, position: positions.get(e.tmdb_id)! } : e)),
+        )
+
+      apply(next)
+      // One small update per moved row; `updated_at` stays, it means "status changed".
+      const results = await Promise.all(
+        changes.map((c) =>
+          supabase
+            .from('series_backlog')
+            .update({ position: c.position })
+            .eq('household_id', householdId)
+            .eq('tmdb_id', c.tmdb_id),
+        ),
+      )
+      const failed = results.find((r) => r.error)
+      if (failed) {
+        // Put the whole section back. Rows that did save get their old
+        // position back on the server too, so screen and database agree.
+        apply(previous)
+        const saved = changes.filter((_, i) => !results[i].error)
+        await Promise.all(
+          saved.map((c) =>
+            supabase
+              .from('series_backlog')
+              .update({ position: previous.get(c.tmdb_id) ?? null })
+              .eq('household_id', householdId)
+              .eq('tmdb_id', c.tmdb_id),
+          ),
+        )
+        throw failed.error
+      }
+    },
+    [householdId],
+  )
+
   const value = useMemo(
-    () => ({ loading, error, householdId, entries, refresh, add, update, remove }),
-    [loading, error, householdId, entries, refresh, add, update, remove],
+    () => ({ loading, error, householdId, entries, refresh, add, update, remove, reorder }),
+    [loading, error, householdId, entries, refresh, add, update, remove, reorder],
   )
   return <BacklogContext.Provider value={value}>{children}</BacklogContext.Provider>
 }
