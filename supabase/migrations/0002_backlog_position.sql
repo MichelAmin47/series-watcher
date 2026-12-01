@@ -5,6 +5,8 @@
 --
 -- Nullable on purpose: a row without a position (for instance one added by an
 -- older cached version of the app) sorts at the bottom of its section.
+--
+-- REFERENCE ONLY: already applied to the hosted project. Do not run it again.
 
 alter table public.series_backlog add column position integer;
 
