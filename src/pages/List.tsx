@@ -1,11 +1,10 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShowRow } from '../components/ShowRow'
 import { Card, Chip, PageTitle } from '../components/ui'
 import { t } from '../i18n/strings'
 import { ACTIVE_STATUSES, activeCount, groupByStatus } from '../lib/backlog'
 import type { Audience } from '../lib/database.types'
-import { useAudience } from '../lib/prefs'
+import { useAudience, useShowFinished } from '../lib/prefs'
 import { useBacklog } from '../state/backlog'
 
 const AUDIENCES: Audience[] = ['together', 'me']
@@ -14,7 +13,7 @@ const AUDIENCES: Audience[] = ['together', 'me']
 export function List() {
   const { entries } = useBacklog()
   const [audience, setAudience] = useAudience()
-  const [showFinished, setShowFinished] = useState(false)
+  const [showFinished, setShowFinished] = useShowFinished()
 
   const sections = groupByStatus(entries, audience)
   const active = sections.filter((s) => ACTIVE_STATUSES.has(s.status))
@@ -68,7 +67,7 @@ export function List() {
       {finishedCount > 0 && (
         <button
           type="button"
-          onClick={() => setShowFinished((v) => !v)}
+          onClick={() => setShowFinished(!showFinished)}
           aria-expanded={showFinished}
           className="min-h-12 rounded-2xl text-sm font-bold text-muted hover:bg-raised"
         >

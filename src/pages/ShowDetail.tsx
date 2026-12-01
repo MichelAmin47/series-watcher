@@ -11,12 +11,13 @@ import { useBacklog } from '../state/backlog'
 
 const AUDIENCES: Audience[] = ['together', 'me']
 
+/** Always back to the list, also when the show was opened from search. */
 function BackLink() {
   const navigate = useNavigate()
   return (
     <button
       type="button"
-      onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+      onClick={() => navigate('/')}
       className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full px-3 font-bold text-muted hover:bg-raised"
     >
       ‹ {t.common.back}
