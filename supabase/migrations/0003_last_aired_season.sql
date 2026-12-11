@@ -7,5 +7,7 @@
 --
 -- Nullable on purpose and not backfilled: null means "not fetched since this
 -- column was added", which the app treats as stale and refreshes from TMDB.
+--
+-- REFERENCE ONLY: already applied to the hosted project. Do not run it again.
 
 alter table public.shows add column last_aired_season integer;
