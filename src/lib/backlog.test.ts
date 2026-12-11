@@ -1,19 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeCount,
+  announcedSeason,
   clampSeason,
   groupByStatus,
   hasNewSeason,
+  isStale,
+  lastAiredSeason,
+  localDate,
+  mergeOrder,
   moveEntry,
+  newSeasonEntries,
   nextPosition,
   placementPatch,
   positionChanges,
+  sectionOf,
+  startNextSeasonPatch,
   statusPatch,
   type BacklogEntry,
 } from './backlog'
 import type { Show } from './database.types'
 
-function show(id: number, seasons: number | null = 3): Show {
+function show(id: number, seasons: number | null = 3, extra: Partial<Show> = {}): Show {
   return {
     tmdb_id: id,
     name: `Show ${id}`,
@@ -24,7 +32,9 @@ function show(id: number, seasons: number | null = 3): Show {
     number_of_seasons: seasons,
     tmdb_status: 'Returning Series',
     next_air_date: null,
+    last_aired_season: seasons,
     cached_at: '2026-12-01T00:00:00Z',
+    ...extra,
   }
 }
 
@@ -44,17 +54,109 @@ function entry(id: number, patch: Partial<BacklogEntry> = {}): BacklogEntry {
 }
 
 describe('hasNewSeason', () => {
-  it('is true when a finished show got more seasons', () => {
+  it('is true when a later season has aired', () => {
     expect(hasNewSeason(entry(1, { status: 'done', current_season: 2 }))).toBe(true)
   })
-  it('is false when all seasons were watched', () => {
+  it('is false when all aired seasons were watched', () => {
     expect(hasNewSeason(entry(1, { status: 'done', current_season: 3 }))).toBe(false)
+  })
+  it('is false for a season that is announced but has not aired', () => {
+    const announced = show(1, 4, { last_aired_season: 3, next_air_date: '2027-01-06' })
+    expect(hasNewSeason(entry(1, { status: 'done', current_season: 3, show: announced }))).toBe(false)
   })
   it('only applies to finished shows', () => {
     expect(hasNewSeason(entry(1, { status: 'watching', current_season: 1 }))).toBe(false)
   })
-  it('is false when the season count is unknown', () => {
-    expect(hasNewSeason(entry(1, { status: 'done', current_season: 1, show: show(1, null) }))).toBe(false)
+  it('is false while the aired season is unknown', () => {
+    const unknown = show(1, 3, { last_aired_season: null })
+    expect(hasNewSeason(entry(1, { status: 'done', current_season: 1, show: unknown }))).toBe(false)
+  })
+})
+
+describe('The Rookie: season 8 watched, season 9 announced for 6 January', () => {
+  const beforeAiring = show(7, 9, { last_aired_season: 8, next_air_date: '2027-01-06', cached_at: '2026-12-10T08:00:00Z' })
+  const rookie = (s: Show, patch: Partial<BacklogEntry> = {}) =>
+    entry(7, { status: 'done', current_season: 8, position: 0, show: s, ...patch })
+
+  it('keeps season 8 when it is marked as finished', () => {
+    expect(statusPatch({ current_season: 8, show: beforeAiring }, 'done')).toEqual({ status: 'done', current_season: 8 })
+  })
+
+  it('before 6 January: announced, stays in Uitgekeken', () => {
+    const e = rookie(beforeAiring)
+    expect(hasNewSeason(e)).toBe(false)
+    expect(announcedSeason(e)).toEqual({ season: 9, airDate: '2027-01-06' })
+    expect(newSeasonEntries([e], 'together')).toEqual([])
+    expect(groupByStatus([e], 'together')[0]).toMatchObject({ status: 'done', entries: [e] })
+    expect(isStale(beforeAiring, new Date(2026, 11, 11, 12))).toBe(false)
+  })
+
+  it('on 6 January the cached show is stale, so it is fetched again', () => {
+    expect(isStale(beforeAiring, new Date(2027, 0, 5, 23, 0))).toBe(true) // TTL passed as well
+    const fresh = { ...beforeAiring, cached_at: '2027-01-05T08:00:00Z' }
+    expect(isStale(fresh, new Date(2027, 0, 5, 20))).toBe(false)
+    expect(isStale(fresh, new Date(2027, 0, 6, 0, 30))).toBe(true)
+  })
+
+  it('after 6 January: TMDB reports season 9 as aired, so it is a new season', () => {
+    const tmdb = { last_episode_to_air: { season_number: 9 }, seasons: [] }
+    const afterAiring = { ...beforeAiring, last_aired_season: lastAiredSeason(tmdb), next_air_date: '2027-01-13' }
+    const e = rookie(afterAiring)
+    expect(hasNewSeason(e)).toBe(true)
+    expect(announcedSeason(e)).toBeNull()
+    expect(newSeasonEntries([e], 'together')).toEqual([e])
+    expect(groupByStatus([e], 'together')).toEqual([])
+    expect(startNextSeasonPatch(e)).toEqual({ status: 'watching', current_season: 9 })
+  })
+})
+
+describe('announcedSeason', () => {
+  it('has no date when TMDB has none', () => {
+    const s = show(1, 4, { last_aired_season: 3 })
+    expect(announcedSeason(entry(1, { status: 'done', current_season: 3, show: s }))).toEqual({ season: 4, airDate: null })
+  })
+  it('is null when nothing new is announced, or for shows not finished', () => {
+    expect(announcedSeason(entry(1, { status: 'done', current_season: 3 }))).toBeNull()
+    const s = show(1, 4, { last_aired_season: 3 })
+    expect(announcedSeason(entry(1, { status: 'watching', current_season: 3, show: s }))).toBeNull()
+  })
+})
+
+describe('lastAiredSeason', () => {
+  it('takes the season of the last aired episode', () => {
+    expect(lastAiredSeason({ last_episode_to_air: { season_number: 8 } })).toBe(8)
+  })
+  it('ignores specials and falls back to the latest regular season that started', () => {
+    const details = {
+      last_episode_to_air: { season_number: 0 },
+      seasons: [
+        { season_number: 0, air_date: '2026-12-01' },
+        { season_number: 1, air_date: '2024-01-01' },
+        { season_number: 2, air_date: '2025-01-01' },
+        { season_number: 3, air_date: '2027-03-01' },
+      ],
+    }
+    expect(lastAiredSeason(details, '2026-12-11')).toBe(2)
+  })
+  it('is 0 when nothing has aired', () => {
+    expect(lastAiredSeason({ last_episode_to_air: null, seasons: [{ season_number: 1, air_date: null }] })).toBe(0)
+  })
+})
+
+describe('isStale', () => {
+  const now = new Date(2026, 11, 11, 12)
+  it('is stale after the TTL', () => {
+    expect(isStale(show(1, 3, { cached_at: '2026-12-01T00:00:00Z' }), now)).toBe(true)
+    expect(isStale(show(1, 3, { cached_at: now.toISOString() }), now)).toBe(false)
+  })
+  it('is stale when the aired season was never fetched', () => {
+    expect(isStale(show(1, 3, { cached_at: now.toISOString(), last_aired_season: null }), now)).toBe(true)
+  })
+  it('is stale when the next episode was due today or earlier', () => {
+    const fresh = { cached_at: now.toISOString() }
+    expect(isStale(show(1, 3, { ...fresh, next_air_date: localDate(now) }), now)).toBe(true)
+    expect(isStale(show(1, 3, { ...fresh, next_air_date: '2026-12-01' }), now)).toBe(true)
+    expect(isStale(show(1, 3, { ...fresh, next_air_date: '2026-12-12' }), now)).toBe(false)
   })
 })
 
@@ -79,10 +181,11 @@ describe('groupByStatus', () => {
     expect(want.entries.map((e) => e.tmdb_id)).toEqual([3, 1])
   })
 
-  it('does not move finished shows with a new season to the top', () => {
+  it('moves finished shows with a new season out of the finished section', () => {
     const done = groupByStatus(entries, 'together').find((s) => s.status === 'done')!
-    expect(done.entries.map((e) => e.tmdb_id)).toEqual([5, 6])
-    expect(hasNewSeason(done.entries[1])).toBe(true)
+    expect(done.entries.map((e) => e.tmdb_id)).toEqual([5])
+    expect(newSeasonEntries(entries, 'together').map((e) => e.tmdb_id)).toEqual([6])
+    expect(newSeasonEntries(entries, 'me')).toEqual([])
   })
 
   it('puts rows without a position at the bottom, in the order they were added', () => {
@@ -130,6 +233,40 @@ describe('placementPatch', () => {
   })
 })
 
+describe('newSeasonEntries', () => {
+  it('keeps the order of the finished section', () => {
+    const list = [
+      entry(1, { status: 'done', current_season: 1, position: 2 }),
+      entry(2, { status: 'done', current_season: 3, position: 0 }),
+      entry(3, { status: 'done', current_season: 2, position: 1 }),
+    ]
+    expect(newSeasonEntries(list, 'together').map((e) => e.tmdb_id)).toEqual([3, 1])
+  })
+})
+
+describe('mergeOrder', () => {
+  it('puts the reordered visible shows back around the hidden ones', () => {
+    const full = [entry(1), entry(2), entry(3), entry(4)]
+    // 2 is hidden (new season); 4 was dragged to the top of the visible part.
+    const visible = [entry(4), entry(1), entry(3)]
+    expect(mergeOrder(full, visible).map((e) => e.tmdb_id)).toEqual([4, 2, 1, 3])
+  })
+  it('gives unique positions to the whole section', () => {
+    const list = [
+      entry(1, { status: 'done', current_season: 3, position: 0 }),
+      entry(2, { status: 'done', current_season: 1, position: 1 }),
+      entry(3, { status: 'done', current_season: 3, position: 2 }),
+    ]
+    const visible = groupByStatus(list, 'together')[0].entries
+    const merged = mergeOrder(sectionOf(list, list[0]), moveEntry(visible, 3, 1))
+    expect(merged.map((e) => e.tmdb_id)).toEqual([3, 2, 1])
+    expect(positionChanges(merged)).toEqual([
+      { tmdb_id: 3, position: 0 },
+      { tmdb_id: 1, position: 2 },
+    ])
+  })
+})
+
 describe('moveEntry', () => {
   const list = [entry(1), entry(2), entry(3), entry(4)]
   const ids = (l: BacklogEntry[]) => l.map((e) => e.tmdb_id)
@@ -169,8 +306,19 @@ describe('statusPatch', () => {
   it('keeps the season when already watching', () => {
     expect(statusPatch(entry(1, { current_season: 2 }), 'watching')).toEqual({ status: 'watching', current_season: 2 })
   })
-  it('marks all known seasons as watched when finished', () => {
-    expect(statusPatch(entry(1, { current_season: 1 }), 'done')).toEqual({ status: 'done', current_season: 3 })
+  it('keeps the season when finished', () => {
+    expect(statusPatch(entry(1, { current_season: 1 }), 'done')).toEqual({ status: 'done', current_season: 1 })
+  })
+  it('fills an empty season with the last aired one when finished, not an announced one', () => {
+    const s = show(1, 4, { last_aired_season: 3 })
+    expect(statusPatch(entry(1, { show: s }), 'done')).toEqual({ status: 'done', current_season: 3 })
+  })
+  it('falls back to the number of seasons when nothing is known to have aired', () => {
+    expect(statusPatch(entry(1, { show: show(1, 4, { last_aired_season: null }) }), 'done')).toEqual({
+      status: 'done',
+      current_season: 4,
+    })
+    expect(statusPatch(entry(1, { show: show(1, null) }), 'done')).toEqual({ status: 'done', current_season: null })
   })
   it('keeps the season when finishing a show with unknown season count', () => {
     expect(statusPatch(entry(1, { current_season: 2, show: show(1, null) }), 'done')).toEqual({

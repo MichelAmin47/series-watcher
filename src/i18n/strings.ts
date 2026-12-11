@@ -61,6 +61,8 @@ export const nl = {
     addFirst: 'Serie zoeken',
     count: (n: number) => (n === 1 ? '1 serie' : `${n} series`),
     reorderFailed: 'De nieuwe volgorde kon niet worden opgeslagen.',
+    startFailed: 'Het nieuwe seizoen kon niet worden gestart.',
+    hasNewSeason: 'heeft een nieuw seizoen',
   },
   reorder: {
     instructions:
@@ -77,6 +79,9 @@ export const nl = {
     upTo: (n: number) => `Gezien t/m seizoen ${n}`,
     seasons: (n: number) => (n === 1 ? '1 seizoen' : `${n} seizoenen`),
     newSeason: 'Nieuw seizoen',
+    start: (n: number) => `Begin aan seizoen ${n}`,
+    announcedFrom: (n: number, date: string) => `Seizoen ${n} vanaf ${date}`,
+    announced: (n: number) => `Seizoen ${n} aangekondigd`,
     nextAir: (date: string) => `Nieuwe aflevering ${date}`,
     label: 'Seizoen',
     lower: 'Seizoen lager',

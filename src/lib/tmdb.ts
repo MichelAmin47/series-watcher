@@ -1,3 +1,4 @@
+import { isStale, lastAiredSeason, type TmdbAiring } from './backlog'
 import type { Show, ShowInsert } from './database.types'
 import { supabase } from './supabase'
 
@@ -11,7 +12,7 @@ export type TmdbShowSummary = {
   overview: string
 }
 
-type TmdbShowDetails = {
+type TmdbShowDetails = TmdbAiring & {
   id: number
   name: string
   original_name: string
@@ -22,10 +23,6 @@ type TmdbShowDetails = {
   status: string | null
   next_episode_to_air: { air_date: string | null } | null
 }
-
-const DAY = 24 * 60 * 60 * 1000
-/** Cached show data (seasons, next air date) is refreshed after this long. */
-export const SHOW_TTL = 3 * DAY
 
 /** Calls the `series-tmdb` Edge Function, which proxies TMDB's TV endpoints. */
 async function tmdb<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
@@ -73,12 +70,9 @@ export function toShowRow(details: TmdbShowDetails): ShowInsert {
     number_of_seasons: details.number_of_seasons ?? null,
     tmdb_status: details.status ?? null,
     next_air_date: details.next_episode_to_air?.air_date ?? null,
+    last_aired_season: lastAiredSeason(details),
     cached_at: new Date().toISOString(),
   }
-}
-
-export function isStale(show: Show, now = Date.now()): boolean {
-  return now - Date.parse(show.cached_at) > SHOW_TTL
 }
 
 /**

@@ -2,20 +2,16 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { t } from '../i18n/strings'
-import { hasNewSeason, type BacklogEntry } from '../lib/backlog'
-import { seasonLine, shortDate, upcomingAirDate } from '../lib/format'
-import { Poster } from './Poster'
+import type { BacklogEntry } from '../lib/backlog'
+import { ShowCardBody } from './ShowCardBody'
 
 /**
- * A show on the list: poster, name, where we are, and a badge for news.
+ * A show on the list: poster, name, where we are, and badges for news.
  * A tap opens the show; a long press picks it up to drag it to another place
  * in its section (see SortableShowList).
  */
 export function ShowRow({ entry, suppressClick }: { entry: BacklogEntry; suppressClick: () => boolean }) {
   const { show } = entry
-  const line = seasonLine(entry)
-  const airDate = entry.status !== 'dropped' ? upcomingAirDate(show) : null
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.tmdb_id })
 
   // The link keeps its own role and tab stop; only the dnd-kit hints are used.
@@ -48,31 +44,7 @@ export function ShowRow({ entry, suppressClick }: { entry: BacklogEntry; suppres
           isDragging ? 'scale-[1.03] bg-raised shadow-xl ring-2 ring-accent' : ''
         } transition-[scale,box-shadow]`}
       >
-        <Poster
-          path={show.poster_path}
-          title={show.name}
-          size="w154"
-          className="pointer-events-none w-14 shrink-0 rounded-xl"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-extrabold">{show.name}</p>
-          <p className="truncate text-sm text-muted">{[show.first_air_year, line].filter(Boolean).join(' · ')}</p>
-          <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
-            {hasNewSeason(entry) && (
-              <span className="rounded-full bg-star px-2.5 py-0.5 text-xs font-extrabold text-black">
-                {t.season.newSeason}
-              </span>
-            )}
-            {airDate && (
-              <span className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-bold">
-                {t.season.nextAir(shortDate(airDate))}
-              </span>
-            )}
-          </div>
-        </div>
-        <span aria-hidden className="text-xl text-muted">
-          ›
-        </span>
+        <ShowCardBody entry={entry} />
       </Link>
     </li>
   )

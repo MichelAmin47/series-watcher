@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { nextPosition, placementPatch, positionChanges, type BacklogEntry } from '../lib/backlog'
+import { isStale, nextPosition, placementPatch, positionChanges, type BacklogEntry } from '../lib/backlog'
 import type { Audience, BacklogPatch, Show } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
-import { getShow, isStale, refreshShows } from '../lib/tmdb'
+import { getShow, refreshShows } from '../lib/tmdb'
 
 type BacklogState = {
   loading: boolean

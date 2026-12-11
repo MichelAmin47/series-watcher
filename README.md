@@ -33,11 +33,15 @@ Browser (Vite + React, GitHub Pages)
 
 | Table | Purpose |
 | --- | --- |
-| `shows` | Shared TMDB cache: name, year, poster, number of seasons, TMDB status, next air date. Refreshed in the background after 3 days |
+| `shows` | Shared TMDB cache: name, year, poster, number of seasons, TMDB status, next air date, last aired season. Refreshed in the background after 3 days, on the day the next episode is due, and when `last_aired_season` is still null |
 | `series_backlog` | `(household_id, tmdb_id)` → `audience` (`me` / `together`), `status` (`want` / `watching` / `done` / `dropped`), `current_season`, `position` |
 
-A finished show whose `number_of_seasons` grows past `current_season` gets a
-*Nieuw seizoen* badge.
+A finished show whose `last_aired_season` (the last regular season with an
+aired episode) passes `current_season` moves to the *Nieuw seizoen* section at
+the top of its tab, with a button to start that season. A season TMDB only
+announces (counted in `number_of_seasons`, not aired yet) keeps the show in
+*Uitgekeken* with a "Seizoen N vanaf …" label. Marking a show as finished keeps
+its `current_season`.
 
 The order within a section (one audience and status) is manual: hold a show for
 ~300 ms and drag it (dnd-kit; Space and the arrow keys work too). `position`
@@ -63,7 +67,9 @@ emulated iPhone (touch). `e2e/mock-backend.ts` stands in for Supabase and the
 `series-tmdb` function with in-memory data, and every other outbound request is
 blocked, so the tests never touch the hosted project. They cover login, the
 list and its sections, the show page (status, season, audience, remove),
-search and add, and drag & drop (mouse, touch, keyboard, failed save).
+search and add, drag & drop (mouse, touch, keyboard, failed save), and new
+seasons (the *Nieuw seizoen* section and its start button, announced versus
+aired, the refresh on the day a season starts).
 
 ## Deploy
 
