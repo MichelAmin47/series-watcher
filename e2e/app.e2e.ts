@@ -14,9 +14,9 @@ test('the list shows the sections per audience, in manual order', async ({ page,
   await expect(section(page, 'Bezig')).toBeVisible()
   await expect.poll(async () => (await sectionNames(page, 'Willen we zien')).slice(0, 4)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
   await expect.poll(() => sectionNames(page, 'Bezig')).toEqual(['Watching One', 'Watching Two'])
-  // Manual order, no longer "new season first"; the badge stays.
-  await expect.poll(() => sectionNames(page, 'Uitgekeken')).toEqual(['Done Old', 'Done New Season'])
-  await expect(card(page, 'Done New Season').getByText('Nieuw seizoen')).toBeVisible()
+  // A finished show with an aired new season moves up to its own section.
+  await expect.poll(() => sectionNames(page, 'Nieuw seizoen')).toEqual(['Done New Season'])
+  await expect.poll(() => sectionNames(page, 'Uitgekeken')).toEqual(['Done Old'])
   await expect(page.getByText('Dropped Show')).toBeVisible()
 
   await page.getByRole('button', { name: /^Ik/ }).click()

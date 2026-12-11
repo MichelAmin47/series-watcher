@@ -5,7 +5,7 @@ import { Button, Card, Chip, ErrorNote, Spinner, Toast } from '../components/ui'
 import { t } from '../i18n/strings'
 import { clampSeason, hasNewSeason, STATUS_ORDER, statusPatch } from '../lib/backlog'
 import type { Audience, BacklogPatch, Show } from '../lib/database.types'
-import { shortDate, tmdbStatusLabel, upcomingAirDate } from '../lib/format'
+import { announcedLabel, shortDate, tmdbStatusLabel, upcomingAirDate } from '../lib/format'
 import { getShow } from '../lib/tmdb'
 import { useBacklog } from '../state/backlog'
 
@@ -79,7 +79,9 @@ export function ShowDetail() {
 
   const save = (patch: BacklogPatch) => run(() => update(tmdbId, patch), t.detail.saved)
   const total = show.number_of_seasons
-  const airDate = upcomingAirDate(show)
+  const announced = entry ? announcedLabel({ ...entry, show }) : null
+  // An announced season already says when it starts.
+  const airDate = announced ? null : upcomingAirDate(show)
   const facts = [
     show.first_air_year,
     total ? t.season.seasons(total) : null,
@@ -104,6 +106,9 @@ export function ShowDetail() {
             <span className="self-start rounded-full bg-star px-2.5 py-0.5 text-xs font-extrabold text-black">
               {t.season.newSeason}
             </span>
+          )}
+          {announced && (
+            <span className="self-start rounded-full bg-raised px-2.5 py-0.5 text-xs font-bold">{announced}</span>
           )}
         </div>
       </div>

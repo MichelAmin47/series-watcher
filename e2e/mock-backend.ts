@@ -26,6 +26,7 @@ export type Show = {
   number_of_seasons: number | null
   tmdb_status: string | null
   next_air_date: string | null
+  last_aired_season: number | null
   cached_at: string
 }
 export type Row = {
@@ -40,7 +41,7 @@ export type Row = {
 }
 export type Request = { method: string; table: string; id?: number; body?: unknown }
 
-export function show(id: number, name: string, seasons: number | null = 3): Show {
+export function show(id: number, name: string, seasons: number | null = 3, extra: Partial<Show> = {}): Show {
   return {
     tmdb_id: id,
     name,
@@ -51,8 +52,10 @@ export function show(id: number, name: string, seasons: number | null = 3): Show
     number_of_seasons: seasons,
     tmdb_status: 'Returning Series',
     next_air_date: null,
+    last_aired_season: seasons,
     // Fresh, so the app does not refresh them in the background.
     cached_at: new Date().toISOString(),
+    ...extra,
   }
 }
 
@@ -91,15 +94,35 @@ export function defaultData(): { shows: Show[]; rows: Row[] } {
   return { shows, rows }
 }
 
+/** A TMDB `tv/{id}` response, as `series-tmdb` passes it on. */
+export type TmdbShow = {
+  id: number
+  name: string
+  original_name: string
+  first_air_date: string
+  poster_path: string | null
+  overview: string
+  number_of_seasons: number
+  status: string
+  next_episode_to_air: { air_date: string } | null
+  last_episode_to_air: { season_number: number } | null
+}
+
 /** What `series-tmdb` returns for `search/tv` and `tv/{id}`. */
-const TMDB = [
-  { id: 500, name: 'Echo', original_name: 'Echo', first_air_date: '2024-03-01', poster_path: null, overview: 'A new show.',
-    number_of_seasons: 2, status: 'Returning Series', next_episode_to_air: null },
-]
+function defaultTmdb(): TmdbShow[] {
+  return [
+    { id: 500, name: 'Echo', original_name: 'Echo', first_air_date: '2024-03-01', poster_path: null, overview: 'A new show.',
+      number_of_seasons: 2, status: 'Returning Series', next_episode_to_air: null, last_episode_to_air: { season_number: 2 } },
+  ]
+}
 
 export class MockBackend {
   shows: Show[]
   rows: Row[]
+  /** The shows `series-tmdb` knows; `search/tv` returns all of them. */
+  tmdb: TmdbShow[] = defaultTmdb()
+  /** Every `tv/{id}` the app fetched, in order. */
+  tmdbFetches: number[] = []
   /** Every write the app sent, in order. */
   writes: Request[] = []
   /** When set, writes to `series_backlog` fail with a 500. */
@@ -145,8 +168,9 @@ export class MockBackend {
 
     if (url.pathname === '/functions/v1/series-tmdb') {
       const { path } = req.postDataJSON() as { path: string }
-      if (path === 'search/tv') return json({ results: TMDB })
-      const found = TMDB.find((s) => `tv/${s.id}` === path)
+      if (path === 'search/tv') return json({ results: this.tmdb })
+      const found = this.tmdb.find((s) => `tv/${s.id}` === path)
+      if (found) this.tmdbFetches.push(found.id)
       return found ? json(found) : json({ message: 'not found' }, 404)
     }
 

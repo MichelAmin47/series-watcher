@@ -17,6 +17,11 @@ type ShowRow = {
   number_of_seasons: number | null
   tmdb_status: string | null
   next_air_date: string | null
+  /**
+   * Last regular season with an aired episode; 0 when none has aired yet,
+   * null when not fetched since the column was added (treated as stale).
+   */
+  last_aired_season: number | null
   cached_at: string
 }
 
@@ -43,7 +48,7 @@ export type Database = {
       }
       shows: {
         Row: ShowRow
-        Insert: Omit<ShowRow, 'cached_at'> & { cached_at?: string }
+        Insert: Omit<ShowRow, 'cached_at' | 'last_aired_season'> & { cached_at?: string; last_aired_season?: number | null }
         Update: Partial<ShowRow>
         Relationships: []
       }

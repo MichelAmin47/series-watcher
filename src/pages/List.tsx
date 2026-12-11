@@ -1,9 +1,19 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { NewSeasonRow } from "../components/NewSeasonRow";
 import { SortableShowList } from "../components/SortableShowList";
 import { Card, Chip, ErrorNote, PageTitle } from "../components/ui";
 import { t } from "../i18n/strings";
-import { ACTIVE_STATUSES, activeCount, groupByStatus, type BacklogEntry } from "../lib/backlog";
+import {
+  ACTIVE_STATUSES,
+  activeCount,
+  groupByStatus,
+  mergeOrder,
+  newSeasonEntries,
+  sectionOf,
+  startNextSeasonPatch,
+  type BacklogEntry,
+} from "../lib/backlog";
 import type { Audience } from "../lib/database.types";
 import { useAudience, useCollapsed } from "../lib/prefs";
 import { useBacklog } from "../state/backlog";
@@ -12,20 +22,33 @@ const AUDIENCES: Audience[] = ["together", "me"];
 
 /** The backlog, split by Samen/Ik and by status. */
 export function List() {
-  const { entries, reorder } = useBacklog();
+  const { entries, reorder, update } = useBacklog();
   const [reorderFailed, setReorderFailed] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
   const [audience, setAudience] = useAudience();
   const [collapsed, toggleCollapsed] = useCollapsed();
 
   const sections = groupByStatus(entries, audience);
+  const newSeason = newSeasonEntries(entries, audience);
   const active = sections.filter((s) => ACTIVE_STATUSES.has(s.status));
   const finished = sections.filter((s) => !ACTIVE_STATUSES.has(s.status));
   const labels = audience === "me" ? t.statusMe : t.status;
 
-  // The list moves at once; on a failure it jumps back and says so.
+  // The list moves at once; on a failure it jumps back and says so. Shows
+  // hidden from the section (moved up to "Nieuw seizoen") keep their place.
   const onReorder = (ordered: BacklogEntry[]) => {
+    if (ordered.length === 0) return;
     setReorderFailed(false);
-    reorder(ordered).catch(() => setReorderFailed(true));
+    reorder(mergeOrder(sectionOf(entries, ordered[0]), ordered)).catch(() => setReorderFailed(true));
+  };
+
+  const onStart = async (entry: BacklogEntry) => {
+    setStartFailed(false);
+    try {
+      await update(entry.tmdb_id, startNextSeasonPatch(entry));
+    } catch {
+      setStartFailed(true);
+    }
   };
 
   return (
@@ -42,11 +65,32 @@ export function List() {
           >
             {t.audience[a]}
             <span className="opacity-70">{activeCount(entries, a)}</span>
+            {newSeasonEntries(entries, a).length > 0 && (
+              <>
+                <span aria-hidden data-testid="new-season-dot" className="size-2 rounded-full bg-star" />
+                <span className="sr-only">{t.list.hasNewSeason}</span>
+              </>
+            )}
           </Chip>
         ))}
       </div>
 
       {reorderFailed && <ErrorNote>{t.list.reorderFailed}</ErrorNote>}
+      {startFailed && <ErrorNote>{t.list.startFailed}</ErrorNote>}
+
+      {newSeason.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="flex items-baseline justify-between text-lg font-extrabold">
+            {t.season.newSeason}
+            <span className="text-sm font-bold text-muted">{t.list.count(newSeason.length)}</span>
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {newSeason.map((entry) => (
+              <NewSeasonRow key={entry.tmdb_id} entry={entry} onStart={onStart} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {active.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-8 text-center">

@@ -45,8 +45,17 @@ export async function center(locator: Locator): Promise<{ x: number; y: number }
 
 /** Holds the mouse on `from` long enough to pick it up, then drops it on `to`. */
 export async function mouseDrag(page: Page, from: Locator, to: Locator, { offset = 10 } = {}) {
-  const a = await center(from)
-  const b = await center(to)
+  // Put both near the top of the screen first (clear of the edges, where the
+  // list would auto-scroll during the drag), then measure.
+  const top = async (l: Locator) => (await l.boundingBox())!.y
+  const first = (await top(from)) < (await top(to)) ? from : to
+  await first.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 150))
+  const box = async (l: Locator) => {
+    const r = (await l.boundingBox())!
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }
+  const a = await box(from)
+  const b = await box(to)
   await page.mouse.move(a.x, a.y)
   await page.mouse.down()
   await page.waitForTimeout(450)
